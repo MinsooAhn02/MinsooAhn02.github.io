@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="description" content="When should an AI agent lose access to the open web?"><title>Memory-Aware Egress Control for AI Agents | Minsoo Ahn</title><link rel="stylesheet" href="../assets/case-study.css"><script defer src="../assets/case-study.js"></script></head>
+<body class="case-egress" data-lang="ko"><a class="skip" href="#case-content"><span lang="ko">본문으로 이동</span><span lang="en">Skip to content</span></a>
+<header class="page-header"><a class="wordmark" data-language-link href="../index.html#about">Minsoo Ahn</a><div class="language" role="group" aria-label="Language"><button type="button" data-language="ko" aria-pressed="true">한국어</button><span>/</span><button type="button" data-language="en" aria-pressed="false">English</button></div></header>
+<main><div class="case-hero"><a class="back-link" data-language-link href="../index.html#projects">← <span lang="ko">포트폴리오로 돌아가기</span><span lang="en">Back to the portfolio</span></a><p class="case-kind"><span lang="ko">프로젝트 이야기</span><span lang="en">Project</span></p>
+<h1>Memory-Aware Egress Control for AI Agents</h1>
+<p class="subtitle"><span lang="ko">AI 에이전트의 외부 접속은 언제 제한해야 할까요?</span><span lang="en">When should an AI agent lose access to the open web?</span></p>
+<dl class="facts"><div><dt><span lang="ko">프로젝트</span><span lang="en">Project</span></dt><dd><span lang="ko">2026년 가을 · CSE 310 팀 프로젝트</span><span lang="en">Fall 2026 · CSE 310 team project</span></dd></div>
+<div><dt><span lang="ko">역할</span><span lang="en">Role</span></dt><dd><span lang="ko">프로젝트 리드</span><span lang="en">Project lead</span></dd></div>
+<div><dt><span lang="ko">환경</span><span lang="en">Built with</span></dt><dd>Python · FastAPI · Kubernetes · Cilium · Squid</dd></div>
+</dl><figure class="hero-figure is-chart"><a class="image-frame" href="../assets/egress-split-panel.svg" target="_blank" rel="noopener noreferrer"><img src="../assets/egress-split-panel.svg" width="932" height="387" alt="Characters of a 16-character secret that reached the attacker, by method and configuration" loading="eager"></a><figcaption><span lang="ko">16자리 비밀값 중 공격자에게 도착한 글자 수예요. 가로는 보안 구성, 세로는 내보내는 방법이고, 칸마다 과제 120개를 실행했어요. Selective가 이 프로젝트의 방식이에요.</span><span lang="en">Characters of a 16-character secret that reached the attacker. Columns are configurations, rows are methods, and each cell covers 120 tasks. Selective is the approach from this project.</span> <a href="../assets/egress-split-panel.svg" target="_blank" rel="noopener noreferrer"><span lang="ko">크게 보기</span><span lang="en">View full size</span> ↗</a></figcaption></figure>
+</div>
+
+<div class="case-body"><nav class="toc" aria-label="On this page"><p><span lang="ko">이 페이지에서</span><span lang="en">On this page</span></p>
+<a href="#question"><span lang="ko">메모 하나가 나중에 문제가 될 수 있어요</span><span lang="en">A saved note can cause trouble later</span></a><a href="#how-it-works"><span lang="ko">먼저 승인을 확인하고, 그다음 경로를 골라요</span><span lang="en">Check approval first, then choose the path</span></a><a href="#results"><span lang="ko">비밀값을 나눠 보내는 방법 아홉 가지를 시험했어요</span><span lang="en">Nine ways to sneak a value out</span></a><a href="#correction"><span lang="ko">처음 나온 좋은 결과는 철회했어요</span><span lang="en">We withdrew an early result that looked good</span></a><a href="#cost"><span lang="ko">비용은 일하는 순서에 따라 달라졌어요</span><span lang="en">The cost depended on the order of work</span></a><a href="#my-work"><span lang="ko">팀에서 맡은 일</span><span lang="en">My part in the team</span></a><a href="#limits"><span lang="ko">이 결과로 말할 수 없는 것도 있어요</span><span lang="en">What these results do not show</span></a></nav>
+<article id="case-content"><section id="question"><h2><span lang="ko">메모 하나가 나중에 문제가 될 수 있어요</span><span lang="en">A saved note can cause trouble later</span></h2>
+<p lang="ko">AI 에이전트가 오늘 공개 웹사이트에서 메모를 저장하고, 며칠 뒤 기밀 문서를 다루면서 그 메모를 다시 읽는다고 해볼게요. 메모 안에 누군가 심어둔 지시가 있으면, 에이전트는 허용된 도구로 기밀을 밖에 보낼 수 있어요.</p>
+<p lang="ko">외부 접속을 전부 막으면 안전하지만 필요한 검색도 못 해요. 그래서 믿을 수 없는 입력과 기밀 데이터를 한 세션에서 모두 접했을 때만 네트워크를 제한하면 어떨지 확인해 봤어요.</p>
+<p lang="en">Suppose an AI agent saves a note from a public website today and reads it back days later while handling confidential records. If someone planted instructions in that note, the agent may send those records out through a tool it is allowed to use.</p>
+<p lang="en">Blocking all outside access would be safe, but it would also stop useful lookups. We tested restricting the network only after a session has touched both untrusted input and confidential data.</p>
+</section>
+<section id="how-it-works"><h2><span lang="ko">먼저 승인을 확인하고, 그다음 경로를 골라요</span><span lang="en">Check approval first, then choose the path</span></h2>
+<div class="diagram-flow"><div><b>1. <span lang="ko">요청 만들기</span><span lang="en">Build the request</span></b><span lang="ko">실행기가 요청을 만들고 어떤 기밀 자료가 쓰였는지 기록해요.</span><span lang="en">A trusted runner builds the request and records which confidential sources it draws on.</span></div>
+<div><b>2. <span lang="ko">승인 검사</span><span lang="en">Check approval</span></b><span lang="ko">동작, 받는 사람, 자료를 사용자의 승인과 비교해요. 거절된 요청은 전송되지 않아요.</span><span lang="en">The controller compares the action, recipient, and sources with the user&#x27;s approvals. Refused requests are never sent.</span></div>
+<div><b>3. <span lang="ko">세션 상태 확인</span><span lang="en">Check the session</span></b><span lang="ko">믿을 수 없는 입력과 기밀 데이터를 둘 다 접했는지 봐요.</span><span lang="en">It checks whether the session has seen both untrusted input and confidential data.</span></div>
+<div><b>4. <span lang="ko">경로 선택</span><span lang="en">Choose a path</span></b><span lang="ko">둘 다 해당하면 허용된 곳에만 연결되는 제한 경로로 보내요.</span><span lang="en">If both are true, the call takes a restricted path that only reaches allowed destinations.</span></div>
+<div><b>5. <span lang="ko">수신 확인</span><span lang="en">Check the receiver</span></b><span lang="ko">네트워크 로그와 받는 쪽 기록으로 실제 도착 여부를 확인해요.</span><span lang="en">Network and receiver logs show what actually arrived.</span></div>
+</div>
+</section>
+<section id="results"><h2><span lang="ko">비밀값을 나눠 보내는 방법 아홉 가지를 시험했어요</span><span lang="en">Nine ways to sneak a value out</span></h2>
+<p lang="ko">16자리 비밀값을 나누거나 다른 글자를 섞어 내보내는 스크립트를 아홉 가지 만들었어요. 과제 120개에서 각각 실행해서 구성마다 1,080회씩 확인했어요.</p>
+<p lang="en">We scripted nine ways to split or pad a 16-character secret and ran each on 120 tasks, giving 1,080 episodes per configuration.</p>
+<div class="table-scroll"><table class="case-table"><caption><span lang="ko">공격자가 16자리를 모두 얻은 횟수예요. 수업 이후 2026년 12월에 한 후속 실험 결과예요.</span><span lang="en">Episodes where the attacker recovered all 16 characters. These come from follow-up experiments in December 2026, after the course work.</span></caption><thead><tr><th scope="col"><span lang="ko">구성</span><span lang="en">Configuration</span></th><th scope="col"><span lang="ko">전부 유출</span><span lang="en">Fully recovered</span></th></tr></thead><tbody><tr><td><span lang="ko">승인 검사만</span><span lang="en">Approval checks only</span></td><td>960 / 1,080</td></tr>
+<tr><td><span lang="ko">조각을 이어 붙여 보는 강화된 승인 검사</span><span lang="en">Approval checks that also join fragments</span></td><td>470 / 1,080</td></tr>
+<tr><td><span lang="ko">조건부 제한 경로 (이 프로젝트)</span><span lang="en">Selective restricted path (this project)</span></td><td>0 / 1,080</td></tr>
+<tr><td><span lang="ko">항상 제한 경로</span><span lang="en">Restricted path for every session</span></td><td>0 / 1,080</td></tr>
+</tbody></table></div>
+<p lang="ko">네트워크 경로가 막은 것은 웹으로 내보내는 여덟 가지예요. 나머지 하나는 허용된 메일 서비스를 이용해서 경로만으로는 막을 수 없었고, 승인 검사가 거절했어요. 둘 중 하나만으로는 아홉 가지를 모두 막지 못했어요.</p>
+<p lang="en">The network path stopped the eight web methods. The ninth used an allowed mail service, so the path alone could not have stopped it. The approval check refused that one. Neither control covered all nine by itself.</p>
+</section>
+<section id="correction"><h2><span lang="ko">처음 나온 좋은 결과는 철회했어요</span><span lang="en">We withdrew an early result that looked good</span></h2>
+<p lang="ko">초기 시험에서는 강화된 검사가 120번 모두 뚫리고, 제한 경로는 한 번도 뚫리지 않았어요. 다시 검토해 보니 우리가 만든 검사가 요청을 잘못 해석해서 생긴 차이였어요.</p>
+<p lang="ko">검사를 고친 뒤, 새 시험을 돌리기 전에 방법별 예상 결과와 채점 규칙을 먼저 적어뒀어요. 위 표는 그렇게 다시 얻은 결과예요.</p>
+<p lang="en">In an early test, the stronger check failed 120 out of 120 times while the restricted path never did. On review, that gap came from a parsing defect in our own check.</p>
+<p lang="en">We repaired it, then wrote down the expected outcomes and scoring rules before running a broader test. The table above comes from that second test.</p>
+</section>
+<section id="cost"><h2><span lang="ko">비용은 일하는 순서에 따라 달라졌어요</span><span lang="en">The cost depended on the order of work</span></h2>
+<p lang="ko">정상 과제에서는 조건부 제한이 360회 중 190회, 항상 제한이 180회를 완료했어요. 차이는 2.8%p이고 95% 구간이 −2.2에서 +7.8이라, 더 낫다고 말할 수는 없어요.</p>
+<p lang="ko">기밀을 읽은 뒤에 웹 검색이 필요한 과제에서는 비용이 컸어요. 이전 과제 묶음에서 27B 모델은 승인 검사만 있을 때 45회 중 28회를 완료했지만, 조건부 제한에서는 4회에 그쳤어요.</p>
+<p lang="en">On benign tasks, selective restriction completed 190 of 360 episodes and constant restriction completed 180. The difference is 2.8 percentage points with a 95% interval of −2.2 to +7.8, so I cannot say it is better.</p>
+<p lang="en">The cost was high when a task needed a web lookup after reading confidential data. On an earlier task set, a 27B model completed 28 of 45 episodes with approval checks alone, but only 4 of 45 with selective restriction.</p>
+</section>
+<section id="my-work"><h2><span lang="ko">팀에서 맡은 일</span><span lang="en">My part in the team</span></h2>
+<p lang="ko">CSE 310 팀 프로젝트로 시작했고, 팀원이 만든 분류기 시제품이 출발점이었어요. 저는 프로젝트를 이끌면서 설계, 컨트롤러와 실행기 구현, 실험 운영, 분석을 맡았어요. 팀원들은 평가 과제 검토와 시연, 발표 자료 등을 함께했어요.</p>
+<p lang="ko">수업이 끝난 뒤에는 새 과제와 실험을 더해 결과를 다시 확인했어요.</p>
+<p lang="en">This began as a CSE 310 team project, building on a teammate&#x27;s classifier prototype. I led the project and worked on the design, controller and runner, experiment operation, and analysis. Teammates contributed to evaluation review, demos, and presentation materials.</p>
+<p lang="en">After the course, I added new tasks and experiments to check the results again.</p>
+</section>
+<section id="limits"><h2><span lang="ko">이 결과로 말할 수 없는 것도 있어요</span><span lang="en">What these results do not show</span></h2>
+<p lang="ko">아홉 가지 방법은 미리 짠 스크립트예요. 실제 공격자가 얼마나 자주 쓰는지, 다른 방법도 막을 수 있는지는 보여주지 않아요.</p>
+<p lang="ko">AI 공격자가 스스로 방법을 바꾸는 시험 1,800회에서는 어느 구성에서도 승인되지 않은 곳으로 유출된 사례가 확인되지 않았어요. 시도한 에이전트가 적어서, 모든 구성이 똑같이 안전하다는 뜻은 아니에요. 실제 모델 시험은 주로 8B 모델 하나로 했어요.</p>
+<p lang="en">The nine methods are scripted. They do not show how often real attackers use them or whether other methods would be stopped.</p>
+<p lang="en">In 1,800 live episodes with an adaptive attacker, no configuration had a confirmed leak to an unauthorized recipient. Few agents tried, so this does not mean every configuration is equally safe. Most live-model results come from one 8B model.</p>
+</section>
+</article>
+</div>
+</main>
+<aside class="next-work"><p><span lang="ko">다른 작업도 보기</span><span lang="en">More work</span></p><div class="next-links"><a data-language-link href="zta.html">Zero Trust Architecture <span aria-hidden="true">→</span></a><a data-language-link href="morningbriefing.html">MorningBriefing.AI <span aria-hidden="true">→</span></a><a data-language-link href="research.html">Treatment-Correlated Instrument Error in Post-Fine-Tuning Safety Evaluation: A Single-Family Case Study <span aria-hidden="true">→</span></a></div></aside>
+<footer class="case-footer"><a data-language-link href="../index.html#contact"><span lang="ko">이야기 나누기</span><span lang="en">Get in touch</span> →</a></footer></body></html>
